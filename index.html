@@ -1516,7 +1516,12 @@ const GL={ok:false};
     const rd=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true,preserveDrawingBuffer:true});
     rd.setPixelRatio(1);rd.setSize(R,R,false);rd.setClearColor(0x000000,0);
     const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(28,1,.1,50);
-    scene.add(new THREE.HemisphereLight(0xbfefff,0x0b3442,.75));
+    /* 바닷속 환경광: 수면에서 내려오는 빛 + 푸른 물 + 모래 바닥을 둘러싼 구를 만들어 반사·주변광으로 사용 */
+    try{const ec=document.createElement('canvas');ec.width=256;ec.height=128;const eg=ec.getContext('2d');const gr=eg.createLinearGradient(0,0,0,128);
+      gr.addColorStop(0,'#f4fdff');gr.addColorStop(.12,'#9fe4f2');gr.addColorStop(.35,'#2a95b8');gr.addColorStop(.55,'#0e5a78');gr.addColorStop(.75,'#14404a');gr.addColorStop(1,'#6a6448');eg.fillStyle=gr;eg.fillRect(0,0,256,128);
+      for(let i=0;i<40;i++){eg.fillStyle=`rgba(255,255,255,${.15+Math.random()*.35})`;eg.beginPath();eg.ellipse(Math.random()*256,Math.random()*22,6+Math.random()*14,2+Math.random()*4,0,0,6.28);eg.fill()}
+      const et=new THREE.CanvasTexture(ec);et.mapping=THREE.EquirectangularReflectionMapping;const pm=new THREE.PMREMGenerator(rd);GL.env=pm.fromEquirectangular(et).texture;pm.dispose();scene.environment=GL.env}catch(e){}
+    scene.add(new THREE.HemisphereLight(0xbfefff,0x0b3442,GL.env?.45:.75));
     const sun=new THREE.DirectionalLight(0xfffbf0,.95);sun.position.set(-1.5,4,3);scene.add(sun);
     const rim=new THREE.DirectionalLight(0x7fe7ff,.7);rim.position.set(2,1,-4);scene.add(rim);
     const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.55,metalness:0},o));
@@ -1725,9 +1730,9 @@ const SPR={ready:{},queue:[],built:false};
 (function initSprites(){
   if(!GL.ok||typeof THREE==='undefined')return;
   const rd=GL.rd,R=GL.R,CELL=LOW?112:150,FR=12;
-  const scene=new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xd8f6ff,0x1d4652,.85));
-  const sun=new THREE.DirectionalLight(0xffffff,1.05);sun.position.set(-1.2,3,4);scene.add(sun);
+  const scene=new THREE.Scene();if(GL.env)scene.environment=GL.env;
+  scene.add(new THREE.HemisphereLight(0xd8f6ff,0x1d4652,GL.env?.5:.85));
+  const sun=new THREE.DirectionalLight(0xffffff,GL.env?.95:1.05);sun.position.set(-1.2,3,4);scene.add(sun);
   const rim=new THREE.DirectionalLight(0x8feaff,.55);rim.position.set(2,1,-3);scene.add(rim);
   const cam=new THREE.OrthographicCamera(-1.35,1.35,1.35,-1.35,.1,30);
   const SG=new THREE.SphereGeometry(1,24,16),CG=new THREE.CylinderGeometry(1,1,1,14),CO=new THREE.ConeGeometry(1,1,14);
@@ -1999,7 +2004,7 @@ const hug=(tA,p,x0,sg,k=.9)=>{const T=([x,y])=>[x,y+sg*tA(x0+x)*k];const q=p.map
     const g=new THREE.Group(),body=new THREE.Group();g.add(body);
     const pf=profFn(o),pts=[],NP=o.round?64:40;for(let i=0;i<=NP;i++){const t=i/NP;pts.push(new THREE.Vector2(Math.max(.004,pf(t)),1-2*t))}
     const FG=o.round?finGeoR:finGeo;
-    const hull=new THREE.Mesh(new THREE.LatheGeometry(pts,o.round?48:30),new THREE.MeshStandardMaterial({color:0xffffff,map:bodyTex(o),roughness:o.rough||.62,metalness:0,side:THREE.BackSide}));
+    const hull=new THREE.Mesh(new THREE.LatheGeometry(pts,o.round?48:30),new THREE.MeshPhysicalMaterial({color:0xffffff,map:bodyTex(o),roughness:o.rough||.62,metalness:o.metal||0,clearcoat:o.round?.55:.4,clearcoatRoughness:o.round?.35:.3,side:THREE.BackSide}));
     hull.rotation.z=-Math.PI/2;hull.scale.set(1,1,o.wr||.45);body.add(hull);body.rotation.x=o.tilt||0;
     const A=o.amp||.13,WV=o.waves||.55;const wave=undulator(hull,A/(o.wr||.45),WV);
     const topAt=x=>pf((1-x)/2),bz=(a,x)=>bendAt(A,WV,a,(1-x)/2);
@@ -2042,7 +2047,7 @@ const hug=(tA,p,x0,sg,k=.9)=>{const T=([x,y])=>[x,y+sg*tA(x0+x)*k];const q=p.map
     const g=new THREE.Group(),body=new THREE.Group();g.add(body);
     const pf=profFn(o),pts=[],NP=o.round?64:44;for(let i=0;i<=NP;i++){const t=i/NP;pts.push(new THREE.Vector2(Math.max(.004,pf(t)),1-2*t))}
     const FG=o.round?finGeoR:finGeo;
-    const hull=new THREE.Mesh(new THREE.LatheGeometry(pts,o.round?48:32),new THREE.MeshStandardMaterial({color:0xffffff,map:bodyTex(o),roughness:.68,metalness:0,side:THREE.BackSide}));
+    const hull=new THREE.Mesh(new THREE.LatheGeometry(pts,o.round?48:32),new THREE.MeshPhysicalMaterial({color:0xffffff,map:bodyTex(o),roughness:.6,metalness:0,clearcoat:.6,clearcoatRoughness:.38,side:THREE.BackSide}));
     hull.rotation.z=-Math.PI/2;hull.scale.set(1,1,o.wr||.9);body.add(hull);
     // 위아래 물결 (로컬 X = 세로)
     const geo=hull.geometry,pos=geo.attributes.position,base=pos.array.slice(),A=o.amp||.1;
@@ -2086,7 +2091,7 @@ const hug=(tA,p,x0,sg,k=.9)=>{const T=([x,y])=>[x,y+sg*tA(x0+x)*k];const q=p.map
   B.redbream=()=>F({h:.44,tn:.3,snout:.58,tm:.48,stalk:.15,wr:.38,base:'#ee8597',back:'#d6566f',belly:'#fde0dc',spots:['#5ec6ff',60,2.4],dorsals:[[.32,1.0,.32,true]],anal:[-.22,.45,.22],tail:'fork',tailH:.55,fin:'#ea8a98',eye:.12});
   B.blackbream=()=>F({h:.42,tn:.3,snout:.58,tm:.48,stalk:.15,wr:.38,base:'#7f8b94',back:'#3b4650',belly:'#dde2e5',thin:'rgba(40,46,52,.3)',thinN:6,dorsals:[[.32,1.0,.32,true]],anal:[-.22,.45,.22],tail:'fork',tailH:.55,fin:'#303a44',eye:.12});
   B.greenling=()=>F({h:.27,tn:.34,snout:.6,tm:.55,stalk:.2,wr:.55,base:'#9d8a55',back:'#5f4e28',belly:'#e6dcb4',spots:['rgba(62,50,24,.8)',30,9],dorsals:[[.5,1.3,.2]],anal:[-.05,.8,.15],tail:'round',tailH:.36,fin:'#6e5a2c',eye:.1});
-  B.mackerel=()=>F({h:.22,tn:.36,snout:.62,tm:.5,stalk:.08,wr:.62,base:'#86b8c9',back:'#2c6f86',belly:'#f0f6f8',wavy:'#14465a',dorsals:[[.25,.3,.16],[-.35,.18,.1]],anal:[-.38,.16,.08],tail:'fork',tailH:.4,fin:'#3d7d92',eye:.07,amp:.11,blush:false});
+  B.mackerel=()=>F({metal:.25,h:.22,tn:.36,snout:.62,tm:.5,stalk:.08,wr:.62,base:'#86b8c9',back:'#2c6f86',belly:'#f0f6f8',wavy:'#14465a',dorsals:[[.25,.3,.16],[-.35,.18,.1]],anal:[-.38,.16,.08],tail:'fork',tailH:.4,fin:'#3d7d92',eye:.07,amp:.11,blush:false});
   B.small=()=>F({h:.28,tn:.34,snout:.6,tm:.5,stalk:.12,wr:.48,base:'#bcd8e3',back:'#5f90a8',belly:'#f4f9fb',dorsals:[[.2,.35,.18]],tail:'fork',tailH:.4,fin:'#7aa7ba',eye:.09});
   B.clown=()=>F({h:.38,tn:.36,snout:.55,tm:.55,stalk:.24,wr:.5,base:'#ff8a1f',back:'#f2711a',belly:'#ffb066',bands:[[.2,.29,'#ffffff'],[.49,.57,'#ffffff'],[.83,.89,'#ffffff']],dorsals:[[.3,.85,.24]],tail:'round',tailH:.42,tailCol:'#ff8a1f',fin:'#ff8a1f',eye:.11});
   ['ffb86b','7fd1ff','ffe17a','ff8fb1','9df5c4'].forEach(c=>{B['s_'+c]=()=>F({h:.3,tn:.34,snout:.6,tm:.5,stalk:.12,wr:.48,base:'#'+c,back:'#'+c,belly:'#ffffff',dorsals:[[.2,.35,.18]],tail:'fork',tailH:.42,fin:'#'+c,eye:.095})});
@@ -2281,7 +2286,7 @@ const hug=(tA,p,x0,sg,k=.9)=>{const T=([x,y])=>[x,y+sg*tA(x0+x)*k];const q=p.map
   const BIG=new Set(['shark','bluewhale','humpback','orca','manta','turtle','whale']);const SMOOTH=new Set(['shark','bluewhale','humpback','orca']);SPR.SMOOTH=SMOOTH;
   SPR.cell={};SPR.fr={};
   SPR.buildOne=()=>{const key=SPR.queue.shift();if(!key){SPR.built=true;return}
-    const big=BIG.has(key)||key.startsWith('fl_'),C2=big?(LOW?256:(SMOOTH.has(key)?400:420)):CELL,RS=big?Math.max(GL.R,C2):GL.R;
+    const big=BIG.has(key)||key.startsWith('fl_'),C2=big?(LOW?256:(SMOOTH.has(key)?400:420)):CELL,RS=big?Math.max(GL.R,Math.min(LOW?384:720,Math.round(C2*1.7))):Math.max(GL.R,Math.round(C2*2));
     try{const model=B[key]();model.rotation.y=model.userData.ry??-.42;scene.add(model);cam.position.set(0,model.userData.camY??1.1,5);cam.lookAt(0,0,0);const NF=model.userData.static?1:SMOOTH.has(key)?(LOW?16:24):FR;SPR.fr[key]=NF;
       if(RS!==GL.R)rd.setSize(RS,RS,false);
       const atlas=document.createElement('canvas');atlas.width=C2*NF;atlas.height=C2;const ac=atlas.getContext('2d');ac.imageSmoothingQuality='high';

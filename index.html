@@ -437,12 +437,73 @@ const boatBob=()=>Math.sin(diver.t*1.6)*3, boatTilt=()=>Math.sin(diver.t*1.2)*.0
 function cyl(x,y,w,h,c1,c2,c3){const g=ctx.createLinearGradient(x,0,x+w,0);g.addColorStop(0,c3);g.addColorStop(.3,c1);g.addColorStop(.55,c2);g.addColorStop(1,c3);ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(x,y,w,h,w/2);ctx.fill()}
 function steel(x1,y1,x2,y2,w){ctx.lineCap='round';ctx.strokeStyle='#7d8a91';ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=w*.35;ctx.beginPath();ctx.moveTo(x1-w*.2,y1);ctx.lineTo(x2-w*.2,y2);ctx.stroke()}
 function hullPath(){ctx.beginPath();ctx.moveTo(-186,-50);ctx.bezierCurveTo(-150,-40,-110,-35,-40,-34);ctx.lineTo(134,-31);ctx.lineTo(138,-4);ctx.lineTo(132,6);ctx.lineTo(-40,8);ctx.bezierCurveTo(-100,6,-150,-10,-186,-50);ctx.closePath()}
+/* ══ 3D 다이빙 보트: Three.js로 선체·조타석·차양·공기통·선외기를 만들어 한 번 그려 둠 ══ */
+let BSX=118,BSY=-38;const BOAT={img:null};
+function buildBoat3D(){if(typeof THREE==='undefined')return;try{
+  const PX=860,PY=470,L=-2.3,Rr=2.0,T=1.75,Bt=-.6;const cv=document.createElement('canvas');cv.width=PX;cv.height=PY;
+  const rd=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true,preserveDrawingBuffer:true});rd.setPixelRatio(1);rd.setSize(PX,PY,false);rd.setClearColor(0,0);
+  const sc=new THREE.Scene();{const ec=document.createElement('canvas');ec.width=256;ec.height=128;const g=ec.getContext('2d'),gr=g.createLinearGradient(0,0,0,128);gr.addColorStop(0,'#ffffff');gr.addColorStop(.3,'#bfe8ff');gr.addColorStop(.5,'#7cc4e4');gr.addColorStop(.62,'#2d8fb2');gr.addColorStop(1,'#14546e');g.fillStyle=gr;g.fillRect(0,0,256,128);
+    const et=new THREE.CanvasTexture(ec);et.mapping=THREE.EquirectangularReflectionMapping;const pm=new THREE.PMREMGenerator(rd);sc.environment=pm.fromEquirectangular(et).texture;pm.dispose()}
+  sc.add(new THREE.HemisphereLight(0xeaf8ff,0x3a7f96,.4));const sun=new THREE.DirectionalLight(0xfff6e6,1.15);sun.position.set(-3,5,4);sc.add(sun);const fill=new THREE.DirectionalLight(0x9fdcff,.35);fill.position.set(3,1,3);sc.add(fill);
+  const cam=new THREE.OrthographicCamera(L,Rr,T,Bt,.1,40);cam.position.set(0,1.5,9);cam.lookAt(0,.35,0);
+  const P=(c,o={})=>new THREE.MeshPhysicalMaterial(Object.assign({color:c,roughness:.4,metalness:0,clearcoat:.4,clearcoatRoughness:.2,envMapIntensity:.55},o));
+  const mHull=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.25,clearcoat:1,clearcoatRoughness:.08,side:THREE.DoubleSide,envMapIntensity:.7});
+  const mDeck=P(0xdde3e6,{roughness:.85,clearcoat:0,side:THREE.DoubleSide}),mSteel=P(0xd5dde2,{metalness:.9,roughness:.18,clearcoat:.6}),mNavy=P(0x10203a,{roughness:.8,clearcoat:0,side:THREE.DoubleSide,envMapIntensity:.3});
+  const mBlack=P(0x15191c,{roughness:.3,clearcoat:.9}),mGlass=P(0x16262e,{roughness:.05,metalness:.3,clearcoat:1,transparent:true,opacity:.85}),mWhite=P(0xf6f8f9,{roughness:.35,clearcoat:.8});
+  const boat=new THREE.Group();sc.add(boat);
+  // 선체: 선미→뱃머리 단면을 이어 붙인 V자 바닥, 뱃머리로 갈수록 좁아지고 높아짐
+  const N=40,xs=1.36,xb=-1.86,sec=u=>{const x=xs+(xb-xs)*u,b=u<.52?.56:.56*Math.sqrt(Math.max(0,1-Math.pow((u-.52)/.48,2.2))),yd=.36+.16*u*u,yc=.06+.12*u*u,yk=-.1+.16*Math.pow(u,2.4);
+    return[[x,yd,b],[x,(yd+yc)/2,b*1.02],[x,yc,b*.88],[x,yk,0],[x,yc,-b*.88],[x,(yd+yc)/2,-b*1.02],[x,yd,-b]]};
+  const pos=[],col=[],idx=[],cW=new THREE.Color(0xf7f9fa),cB=new THREE.Color(0x1d3557),cR=new THREE.Color(0x2a3640),cc=new THREE.Color();
+  for(let i=0;i<=N;i++){sec(i/N).forEach(([x,y,z])=>{pos.push(x,y,z);if(y<.0)cc.copy(cR);else if(y<.075)cc.copy(cB);else{cc.copy(cW);cc.multiplyScalar(.93+.07*Math.min(1,(y-.07)*4))}col.push(cc.r,cc.g,cc.b)})}
+  for(let i=0;i<N;i++)for(let k=0;k<6;k++){const a=i*7+k,b=a+7;idx.push(a,b,a+1,b,b+1,a+1)}
+  const hg=new THREE.BufferGeometry();hg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));hg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));hg.setIndex(idx);hg.computeVertexNormals();boat.add(new THREE.Mesh(hg,mHull));
+  // 갑판 + 선미판
+  {const dp=[],di=[];for(let i=0;i<=N;i++){const S=sec(i/N);dp.push(...S[0],...S[6])}for(let i=0;i<N;i++){const a=i*2;di.push(a,a+2,a+1,a+1,a+2,a+3)}const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(dp,3));dg.setIndex(di);dg.computeVertexNormals();const dm=new THREE.Mesh(dg,mDeck);dm.position.y=-.005;boat.add(dm);
+   const S0=sec(0),tp=[];S0.forEach(p=>tp.push(...p));const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.Float32BufferAttribute(tp,3));tg.setIndex([0,1,6,1,5,6,1,2,5,2,4,5,2,3,4]);tg.computeVertexNormals();boat.add(new THREE.Mesh(tg,mHull.clone()));}
+  // 러브레일(갑판 테두리)
+  [0,6].forEach(k=>{const pts=[];for(let i=0;i<=N;i++)pts.push(new THREE.Vector3(...sec(i/N)[k]));boat.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),80,.028,8,false),P(0x6a777e,{roughness:.5})))});
+  // 선체 옆 글자 + 둥근 창
+  {const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');g.fillStyle='#1d3557';g.font='italic 700 54px "IBM Plex Sans KR",sans-serif';g.fillText('GCA DIVE',150,66);
+   [40,95].forEach(x=>{g.fillStyle='#9aa8ae';g.beginPath();g.ellipse(x,48,20,13,0,0,6.28);g.fill();g.fillStyle='#22343d';g.beginPath();g.ellipse(x,48,15,9,0,0,6.28);g.fill()});
+   const tx=new THREE.CanvasTexture(c);const pl=new THREE.Mesh(new THREE.PlaneGeometry(.96,.18),new THREE.MeshStandardMaterial({map:tx,transparent:true,roughness:.4}));pl.position.set(-.72,.2,.585);boat.add(pl)}
+  // 조타석 콘솔 + 짙은 앞유리 + 좌석
+  {const cs=new THREE.Mesh(new THREE.BoxGeometry(.58,.36,.5),mWhite);cs.position.set(-.02,.57,0);boat.add(cs);
+   const ws=new THREE.Mesh(new THREE.BoxGeometry(.04,.24,.52),mGlass);ws.position.set(-.27,.86,0);ws.rotation.z=-.5;boat.add(ws);
+   const st=new THREE.Mesh(new THREE.BoxGeometry(.3,.16,.36),P(0x2b3a44,{roughness:.6}));st.position.set(.45,.46,0);boat.add(st)}
+  // 비미니 차양 + 스테인리스 지지대
+  {const can=new THREE.Mesh(new THREE.SphereGeometry(1,40,12,0,6.283,0,Math.PI*.32),mNavy);can.scale.set(.76,.32,.56);can.position.set(-.06,.92,0);boat.add(can);
+   [[-.62,.36,.5],[-.62,.36,-.5],[.52,.34,.5],[.52,.34,-.5]].forEach(([x,y,z])=>{const tp=new THREE.Vector3(x*.9,1.17,z*.92);const tb=new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(x,y,z),tp),4,.018,8,false),mSteel);boat.add(tb)});
+   const fp=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.34,8),mSteel);fp.position.set(.38,1.36,.0);boat.add(fp)}
+  // 공기통 거치대(노란·은색 탱크, 밸브)
+  for(let i=0;i<6;i++){const x=-1.04+i*.105,u=(xs-x)/(xs-xb),yd=.36+.16*u*u;const tk=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.3,20),i%2?P(0xe6ebee,{metalness:.6,roughness:.2,clearcoat:1}):P(0xf2c230,{metalness:.3,roughness:.25,clearcoat:1}));tk.position.set(x,yd+.16,.42);boat.add(tk);
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(.045,16,8,0,6.283,0,Math.PI/2),tk.material);cap.position.set(x,yd+.31,.42);boat.add(cap);const vl=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.06,8),mBlack);vl.position.set(x,yd+.36,.42);boat.add(vl)}
+  {const rk=new THREE.Mesh(new THREE.BoxGeometry(.66,.03,.06),P(0x4b565c));rk.position.set(-.78,.5,.42);boat.add(rk)}
+  // 뱃머리 난간
+  {const S=[.82,.9,.97].map(u=>({x:xs+(xb-xs)*u,u}));const rail=[];S.forEach(({x,u})=>{const s0=sec(u);[0,6].forEach(k=>{const [px,py,pz]=s0[k];const st=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.16,8),mSteel);st.position.set(px,py+.08,pz*.95);boat.add(st)})});
+   const cp=[];for(let u=.8;u<=.995;u+=.03){const s0=sec(u);cp.push(new THREE.Vector3(s0[0][0],s0[0][1]+.16,s0[0][2]*.95))}for(let u=.995;u>=.8;u-=.03){const s0=sec(u);cp.push(new THREE.Vector3(s0[6][0],s0[6][1]+.16,s0[6][2]*.95))}
+   boat.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cp),60,.014,8,false),mSteel))}
+  // 선외기 2기
+  [.2,-.2].forEach(z=>{const g=new THREE.Group();g.position.set(1.47,0,z);boat.add(g);const cw=new THREE.Mesh(new THREE.BoxGeometry(.22,.26,.17,2,2,2),mBlack);cw.position.y=.5;g.add(cw);const ct=new THREE.Mesh(new THREE.SphereGeometry(1,24,12,0,6.283,0,Math.PI/2),mBlack);ct.scale.set(.11,.05,.085);ct.position.y=.63;g.add(ct);
+    const lg=new THREE.Mesh(new THREE.BoxGeometry(.07,.5,.06),P(0x2a2f33,{roughness:.5}));lg.position.set(.02,.15,0);g.add(lg);const st=new THREE.Mesh(new THREE.BoxGeometry(.24,.02,.07),P(0xc9302c));st.position.set(0,.43,0);g.add(st)});
+  // 선미 사다리
+  {const lx=1.38;[.1,-.1].forEach(dz=>{const t2=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.55,8),mSteel);t2.position.set(lx+.02,.15,.38+dz);boat.add(t2)});for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.CylinderGeometry(.01,.01,.2,8),mSteel);r.rotation.x=Math.PI/2;r.position.set(lx+.02,.0+i*.13,.38);boat.add(r)}}
+  boat.rotation.y=-.22;sc.updateMatrixWorld(true);rd.render(sc,cam);
+  const out=document.createElement('canvas');out.width=PX;out.height=PY;out.getContext('2d').drawImage(cv,0,0);
+  const pr=(x,y,z)=>{const v=new THREE.Vector3(x,y,z).applyMatrix4(boat.matrixWorld).project(cam);return[L*100+(v.x+1)/2*(Rr-L)*100,-(T*100)+(1-v.y)/2*(T-Bt)*100]};
+  const wl=pr(-.2,0,.56)[1],sh=9-wl;const seat=pr(1.12,.36,.5),flag=pr(.38,1.53,0);BSX=seat[0];BSY=seat[1]+sh-4;BOAT.fx=flag[0];BOAT.fy=flag[1]+sh;BOAT.img=out;BOAT.box=[L*100,-T*100+sh,(Rr-L)*100,(T-Bt)*100];
+  rd.dispose();try{rd.forceContextLoss()}catch(e){}}catch(e){BOAT.err=e.message}}
+buildBoat3D();
 function drawBoat(t){
   ctx.save();ctx.translate(BX,SURFACE+boatBob());ctx.rotate(boatTilt());
   // 물 위 반사(뒤집힌 선체가 물결에 일그러짐)
   ctx.save();ctx.beginPath();ctx.rect(-220,6,400,70);ctx.clip();
   for(let i=0;i<14;i++){const y=8+i*4.5,off=Math.sin(t*2.2+i*1.3)*3*(1+i*.15);ctx.fillStyle=`rgba(255,255,255,${.22-i*.014})`;ctx.fillRect(-170+off+i*2,y,300-i*12,2.2)}
   ctx.fillStyle='rgba(10,40,55,.35)';ctx.beginPath();ctx.ellipse(-20,16,170,10,0,0,6.28);ctx.fill();ctx.restore();
+  if(BOAT.img){const b=BOAT.box;ctx.imageSmoothingQuality='high';ctx.drawImage(BOAT.img,b[0],b[1],b[2],b[3]);
+    ctx.save();ctx.translate(BOAT.fx,BOAT.fy);ctx.rotate(Math.sin(t*3)*.05);const fg=ctx.createLinearGradient(0,0,30,0);fg.addColorStop(0,'#e5352b');fg.addColorStop(1,'#b5231c');ctx.fillStyle=fg;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(15,Math.sin(t*4)*2.5,30,0);ctx.lineTo(30,21);ctx.quadraticCurveTo(15,21+Math.sin(t*4+1)*2.5,0,21);ctx.closePath();ctx.fill();
+    ctx.save();ctx.clip();ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(30,21);ctx.stroke();ctx.restore();ctx.restore();ctx.restore();return}
   // 선외기 2기 (선미 뒤, 일부 물에 잠김)
   [0,1].forEach(i=>{const x=138+i*3,y0=-44+i*2;ctx.save();ctx.translate(x,y0);
     ctx.fillStyle='#2a2f33';ctx.fillRect(4,22,9,38);ctx.fillStyle='#3a4146';ctx.fillRect(6,22,3,38);
@@ -502,9 +563,9 @@ function updateFx(dt){drops.forEach(p=>{p.vy+=700*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p
 function drawFx(){ctx.fillStyle='rgba(240,252,255,.9)';drops.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.28);ctx.fill()});
   ripples.forEach(r=>{ctx.strokeStyle=`rgba(240,252,255,${Math.max(0,r.l)*.8})`;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(r.x,SURFACE+2,r.r,r.r*.18,0,0,6.28);ctx.stroke()})}
 function stepPhase(dt){
-  if(phase==='boat'){diver.x=BX+118;diver.y=SURFACE-38+boatBob();diver.vx=diver.vy=0;return true}
+  if(phase==='boat'){diver.x=BX+BSX;diver.y=SURFACE+BSY+boatBob();diver.vx=diver.vy=0;return true}
   if(phase==='roll'){rollT+=dt;const p=Math.min(1,rollT/1.1);
-    diver.x=BX+118+p*70;diver.y=SURFACE-38+p*p*150-Math.sin(p*Math.PI)*28;
+    diver.x=BX+BSX+p*70;diver.y=SURFACE+BSY+p*p*150-Math.sin(p*Math.PI)*28;
     if(!splashed&&diver.y>SURFACE-6)splash(diver.x);
     if(p>=1){phase='under';underT=0}return true}
   if(phase==='under'){underT+=dt;const q=Math.min(1,underT/UNDER_T);diver.x+=(30+40*q)*dt;diver.y+=(150*(1-q)+20)*dt;diver.face=1;diver.faceS=1;
@@ -1521,7 +1582,7 @@ const GL={ok:false};
 (function initGL(){
   if(typeof THREE==='undefined')return;
   try{
-    const R=LOW?220:320,cv=document.createElement('canvas');cv.width=cv.height=R;
+    const R=LOW?300:448,cv=document.createElement('canvas');cv.width=cv.height=R;
     const rd=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true,preserveDrawingBuffer:true});
     rd.setPixelRatio(1);rd.setSize(R,R,false);rd.setClearColor(0x000000,0);
     const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(28,1,.1,50);
@@ -1533,11 +1594,11 @@ const GL={ok:false};
     scene.add(new THREE.HemisphereLight(0xbfefff,0x0b3442,GL.env?.45:.75));
     const sun=new THREE.DirectionalLight(0xfffbf0,.95);sun.position.set(-1.5,4,3);scene.add(sun);
     const rim=new THREE.DirectionalLight(0x7fe7ff,.7);rim.position.set(2,1,-4);scene.add(rim);
-    const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.55,metalness:0},o));
-    const mats={suit:M(0x2b5d8f),vest:M(0xff8a65,{roughness:.6}),tank:M(0xffcf4d,{roughness:.28,metalness:.35}),skin:M(0xffd8c0,{roughness:.75}),
-      coral:M(0xff6f4f,{roughness:.4}),glass:M(0xc8f3ff,{roughness:.05,metalness:.2,transparent:true,opacity:.28}),fin:M(0x2fd1b0,{roughness:.3}),finD:M(0x16806c),
+    const M=(c,o={})=>new THREE.MeshPhysicalMaterial(Object.assign({color:c,roughness:.55,metalness:0,clearcoat:.25,clearcoatRoughness:.5},o));
+    const mats={suit:M(0x2b5d8f,{roughness:.5,clearcoat:.45,clearcoatRoughness:.45}),vest:M(0xff8a65,{roughness:.55}),tank:M(0xffcf4d,{roughness:.22,metalness:.45,clearcoat:1,clearcoatRoughness:.12}),skin:M(0xffd8c0,{roughness:.7,clearcoat:0}),
+      coral:M(0xff6f4f,{roughness:.4}),glass:M(0xc8f3ff,{roughness:.02,metalness:.1,transparent:true,opacity:.32,clearcoat:1,clearcoatRoughness:.02}),fin:M(0x2fd1b0,{roughness:.3}),finD:M(0x16806c),
       metal:M(0xa7b3ba,{roughness:.25,metalness:.85}),dark:M(0x33424e,{roughness:.4}),eye:M(0x14283a,{roughness:.2}),white:M(0xffffff,{roughness:.2}),blush:M(0xff9aa8,{roughness:.9}),star:M(0xff8fb1)};
-    const SG=new THREE.SphereGeometry(1,28,18);
+    const SG=new THREE.SphereGeometry(1,48,32);
     const sph=(m,x,y,z,sx,sy,sz,p)=>{const o=new THREE.Mesh(SG,m);o.position.set(x,y,z);o.scale.set(sx,sy==null?sx:sy,sz==null?sx:sz);(p||body).add(o);return o};
     const yawG=new THREE.Group(),pitchG=new THREE.Group(),rollG=new THREE.Group(),body=new THREE.Group();
     yawG.add(pitchG);pitchG.add(rollG);rollG.add(body);scene.add(yawG);
@@ -1547,7 +1608,7 @@ const GL={ok:false};
     sph(mats.tank,0,.43,-.5,.2,.2,.1);sph(mats.tank,0,.43,.42,.2,.2,.1);
     const band=new THREE.Mesh(new THREE.TorusGeometry(.205,.025,8,24),mats.coral);band.position.set(0,.43,.05);body.add(band);
     sph(mats.star,0,.64,.0,.07,.02,.07);
-    const valve=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.14,12),mats.metal);valve.rotation.x=Math.PI/2;valve.position.set(0,.43,.55);body.add(valve);sph(mats.metal,0,.43,.62,.07);
+    const valve=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.14,12),mats.metal);valve.rotation.x=Math.PI/2;valve.position.set(0,.43,.55);body.add(valve);sph(mats.metal,0,.43,.62,.07);{const hose=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[.06,.45,.62],[.3,.4,.72],[.36,.18,.8],[.22,.0,.86]].map(a=>new THREE.Vector3(...a))),24,.03,8,false),M(0x23282c,{roughness:.6,clearcoat:.2}));body.add(hose)}
     // 머리(크게) + 마스크 + 얼굴
     const head=new THREE.Group();head.position.set(0,.14,.8);body.add(head);
     sph(mats.suit,0,0,0,.53,.52,.53,head);sph(mats.suit,0,.5,-.08,.1,.1,.1,head);

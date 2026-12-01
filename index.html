@@ -1602,42 +1602,64 @@ const GL={ok:false};
     const sph=(m,x,y,z,sx,sy,sz,p)=>{const o=new THREE.Mesh(SG,m);o.position.set(x,y,z);o.scale.set(sx,sy==null?sx:sy,sz==null?sx:sz);(p||body).add(o);return o};
     const yawG=new THREE.Group(),pitchG=new THREE.Group(),rollG=new THREE.Group(),body=new THREE.Group();
     yawG.add(pitchG);pitchG.add(rollG);rollG.add(body);scene.add(yawG);
-    // 몸통(앞 = +Z, 등 = +Y)
-    sph(mats.suit,0,0,0,.42,.37,.62);sph(mats.vest,0,-.03,.14,.46,.39,.4);
-    const tank=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.92,24),mats.tank);tank.rotation.x=Math.PI/2;tank.position.set(0,.43,-.04);body.add(tank);
-    sph(mats.tank,0,.43,-.5,.2,.2,.1);sph(mats.tank,0,.43,.42,.2,.2,.1);
-    const band=new THREE.Mesh(new THREE.TorusGeometry(.205,.025,8,24),mats.coral);band.position.set(0,.43,.05);body.add(band);
-    sph(mats.star,0,.64,.0,.07,.02,.07);
-    const valve=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.14,12),mats.metal);valve.rotation.x=Math.PI/2;valve.position.set(0,.43,.55);body.add(valve);sph(mats.metal,0,.43,.62,.07);{const hose=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[.06,.45,.62],[.3,.4,.72],[.36,.18,.8],[.22,.0,.86]].map(a=>new THREE.Vector3(...a))),24,.03,8,false),M(0x23282c,{roughness:.6,clearcoat:.2}));body.add(hose)}
-    // 머리(크게) + 마스크 + 얼굴
+    // ── 실제 스쿠버 장비를 갖춘 2~3등신 다이버 (앞 = +Z, 등 = +Y, 배 = -Y)
+    const neo=M(0x1d2228,{roughness:.6,clearcoat:.35,clearcoatRoughness:.5}),bcd=M(0x2a3038,{roughness:.65,clearcoat:.15}),glove=M(0x262b31,{roughness:.7,clearcoat:.1}),
+      rub=M(0x14171a,{roughness:.45,clearcoat:.3}),yel=M(0xffd21f,{roughness:.35,clearcoat:.6}),gface=M(0xf3f7f2,{roughness:.3}),scr=M(0x58e0c8,{roughness:.2,emissive:0x1a6a5c,emissiveIntensity:.4});
+    const tube=(pts,r,m,par)=>{const t=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(a=>new THREE.Vector3(...a))),28,r,10,false),m);(par||body).add(t);return t};
+    // 몸통: 검은 네오프렌 잠수복 + 옆구리 색 패널
+    sph(mats.suit,0,0,0,.42,.37,.62);[-1,1].forEach(s=>sph(neo,s*.36,-.04,.02,.09,.24,.5));
+    // BCD(부력조절기) 재킷: 등·옆을 감싸는 몸판, 색 포인트 주머니, 어깨끈, 가슴끈, 허리 커머번드
+    sph(bcd,0,.07,.12,.455,.37,.44);[-1,1].forEach(s=>{sph(bcd,s*.425,-.12,.02,.07,.12,.16);sph(mats.vest,s*.45,-.12,.06,.03,.06,.07)});
+    [-1,1].forEach(s=>{const st=new THREE.Mesh(new THREE.TorusGeometry(.33,.04,8,24,Math.PI),bcd);st.position.set(s*.2,.0,.38);st.rotation.set(0,Math.PI/2,0);body.add(st)});
+    {const cs=new THREE.Mesh(new THREE.BoxGeometry(.42,.03,.05),rub);cs.position.set(0,-.36,.36);body.add(cs);sph(M(0x8a959c,{metalness:.7,roughness:.3}),0,-.375,.36,.05,.02,.035)}
+    {const cb=new THREE.Mesh(new THREE.TorusGeometry(.4,.06,8,32),bcd);cb.rotation.x=Math.PI/2;cb.scale.set(1.06,1.0,1);cb.position.set(0,0,-.12);body.add(cb)}
+    // 웨이트 벨트(납 블록 + 은색 버클)
+    {const wb=new THREE.Mesh(new THREE.TorusGeometry(.4,.04,8,32),rub);wb.rotation.x=Math.PI/2;wb.position.set(0,-.02,-.36);body.add(wb);
+     [-.5,-.2,.2,.5].forEach(a=>{const lb=new THREE.Mesh(new THREE.BoxGeometry(.08,.06,.07),M(0x6c7378,{metalness:.5,roughness:.4}));lb.position.set(Math.sin(a)*.42,-Math.cos(a)*.4,-.36);lb.rotation.z=-a;body.add(lb)});
+     const bk=new THREE.Mesh(new THREE.BoxGeometry(.1,.03,.07),M(0xc4ccd2,{metalness:.85,roughness:.2}));bk.position.set(0,-.42,-.36);body.add(bk)}
+    // 공기통(등) + 캠밴드 + 밸브·1단계 호흡기
+    const tank=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.9,32),mats.tank);tank.rotation.x=Math.PI/2;tank.position.set(0,.43,-.06);body.add(tank);
+    sph(mats.tank,0,.43,-.51,.19,.19,.08);sph(mats.tank,0,.43,.39,.19,.19,.1);
+    [-.28,.16].forEach(z=>{const cb=new THREE.Mesh(new THREE.TorusGeometry(.195,.022,8,32),rub);cb.position.set(0,.43,z);body.add(cb)});
+    const valve=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.14,14),mats.metal);valve.rotation.x=Math.PI/2;valve.position.set(0,.43,.53);body.add(valve);
+    sph(mats.metal,0,.45,.63,.075,.065,.06);{const kn=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.03,14),rub);kn.position.set(0,.53,.58);body.add(kn)}
+    // 호스: 주 호흡기(오른쪽 어깨 → 입), 팽창기(왼쪽 어깨 → 가슴), 보조 호흡기(노란색), 잔압계
+    tube([[.06,.46,.66],[.34,.38,.86],[.38,.08,1.12],[.16,-.08,1.3]],.026,rub);
+    tube([[-.08,.45,.6],[-.32,.36,.5],[-.36,.0,.48],[-.3,-.26,.38]],.032,rub);{const inf=new THREE.Mesh(new THREE.BoxGeometry(.07,.05,.1),rub);inf.position.set(-.29,-.3,.36);body.add(inf);sph(M(0x9aa6ad,{metalness:.7,roughness:.3}),-.29,-.33,.4,.025)}
+    tube([[.07,.44,.6],[.3,.2,.5],[.34,-.18,.42],[.28,-.3,.34]],.022,yel);sph(yel,.28,-.32,.32,.07,.06,.06);
+    tube([[-.06,.42,.58],[-.4,.2,.3],[-.44,-.18,0],[-.4,-.3,-.12]],.02,rub);{const g=new THREE.Group();g.position.set(-.4,-.33,-.15);body.add(g);const c=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.04,24),rub);g.add(c);const f=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.01,24),gface);f.position.y=-.022;g.add(f)}
+    // 머리: 크고 동그란 후드 + 얼굴 + 실제 마스크(검은 스커트·컬러 프레임·두 렌즈·코 주머니) + 입에 문 호흡기 + 스노클
     const head=new THREE.Group();head.position.set(0,.14,.8);body.add(head);
-    sph(mats.suit,0,0,0,.53,.52,.53,head);sph(mats.suit,0,.5,-.08,.1,.1,.1,head);
-    sph(mats.skin,0,-.04,.36,.4,.36,.26,head);
-    const strap=new THREE.Mesh(new THREE.TorusGeometry(.515,.035,8,40),mats.coral);strap.rotation.x=Math.PI/2;strap.position.y=.07;head.add(strap);
-    const frame=new THREE.Mesh(new THREE.TorusGeometry(.25,.05,12,32),mats.coral);frame.scale.set(1.3,.72,1);frame.position.set(0,.08,.64);head.add(frame);
-    sph(mats.glass,0,.08,.66,.3,.16,.025,head);
-    [-1,1].forEach(s=>{sph(mats.white,s*.12,.08,.615,.085,.095,.02,head);sph(mats.eye,s*.12,.07,.63,.058,.072,.015,head);sph(mats.white,s*.12+.026,.105,.643,.022,.022,.006,head);sph(mats.blush,s*.25,-.1,.57,.07,.035,.015,head)});
-    {const mo=new THREE.Mesh(new THREE.TorusGeometry(.05,.013,6,16,Math.PI),mats.dark);mo.rotation.z=Math.PI;mo.position.set(-.04,-.16,.6);head.add(mo)}
-    sph(mats.dark,.16,-.2,.59,.065,.06,.05,head);
-    // 팔
+    sph(neo,0,0,0,.53,.52,.53,head);
+    sph(mats.skin,0,-.04,.35,.41,.37,.26,head);
+    const strap=new THREE.Mesh(new THREE.TorusGeometry(.53,.03,8,48),rub);strap.rotation.x=Math.PI/2;strap.position.y=.09;head.add(strap);
+    {const sk=new THREE.Mesh(new THREE.TorusGeometry(.26,.07,14,40),rub);sk.scale.set(1.28,.78,.6);sk.position.set(0,.09,.6);head.add(sk);
+     const fr=new THREE.Mesh(new THREE.TorusGeometry(.25,.035,12,40),mats.coral);fr.scale.set(1.3,.78,1);fr.position.set(0,.09,.64);head.add(fr);
+     [-1,1].forEach(s=>sph(mats.glass,s*.14,.1,.655,.14,.13,.02,head));const br=new THREE.Mesh(new THREE.BoxGeometry(.05,.2,.04),mats.coral);br.position.set(0,.1,.65);head.add(br);
+     sph(rub,0,-.05,.63,.07,.06,.05,head)}
+    [-1,1].forEach(s=>{sph(mats.white,s*.13,.1,.615,.075,.085,.02,head);sph(mats.eye,s*.13,.09,.628,.052,.064,.014,head);sph(mats.white,s*.13+.022,.12,.64,.019,.019,.005,head);sph(mats.blush,s*.27,-.1,.55,.06,.03,.012,head)});
+    // 2단계 호흡기(입): 검은 본체 + 회색 퍼지 버튼 + 아래쪽 배기구
+    sph(rub,.02,-.26,.57,.09,.075,.07,head);{const pb=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.022,24),M(0x7d8a92,{roughness:.4}));pb.rotation.x=Math.PI/2;pb.position.set(.02,-.26,.635);head.add(pb)}sph(rub,.02,-.35,.55,.09,.04,.05,head);
+    // 스노클(왼쪽 마스크 끈에 걸려 위로)
+    tube([[-.44,-.08,.36],[-.54,.18,.2],[-.52,.55,0],[-.42,.78,-.12]],.035,rub,head);sph(yel,-.42,.8,-.13,.05,.05,.05,head);
+    // 팔: 네오프렌 + 어깨 색 패널 + 장갑 손 + 왼손목 다이브 컴퓨터
     const elbows=[];
-    const arms=[-1,1].map(s=>{const g=new THREE.Group();g.position.set(s*.4,.04,.38);body.add(g);sph(mats.suit,s*.2,0,.04,.24,.13,.13,g);
-      const el=new THREE.Group();el.position.set(s*.36,-.01,.07);g.add(el);elbows.push(el);sph(mats.suit,s*.08,-.01,.05,.18,.115,.115,el);sph(mats.skin,s*.28,-.02,.13,.15,.13,.15,el);
-      [-.06,0,.06].forEach(d=>sph(mats.skin,s*.38,-.02,.17+d,.05,.045,.045,el));return g});
-    // 다리 + 오리발
+    const arms=[-1,1].map(s=>{const g=new THREE.Group();g.position.set(s*.4,.04,.38);body.add(g);sph(mats.suit,s*.2,0,.04,.24,.13,.13,g);sph(neo,s*.3,.03,.04,.1,.1,.11,g);
+      const el=new THREE.Group();el.position.set(s*.36,-.01,.07);g.add(el);elbows.push(el);sph(mats.suit,s*.08,-.01,.05,.18,.115,.115,el);sph(glove,s*.28,-.02,.13,.15,.13,.15,el);
+      [-.06,0,.06].forEach(d=>sph(glove,s*.38,-.02,.17+d,.05,.045,.045,el));
+      if(s<0){const dc=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.04,24),rub);dc.position.set(s*.16,.09,.08);el.add(dc);const sc2=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.01,24),scr);sc2.position.set(s*.16,.112,.08);el.add(sc2)}return g});
+    // 다리: 네오프렌 + 무릎 패드 + 부츠 + 긴 날개형 오리발(발 주머니·날·옆 레일)
+    const finShape=(()=>{const sh=new THREE.Shape();sh.moveTo(-.15,0);sh.lineTo(.15,0);sh.quadraticCurveTo(.2,-.4,.22,-.82);sh.quadraticCurveTo(.1,-.72,0,-.74);sh.quadraticCurveTo(-.1,-.72,-.22,-.82);sh.quadraticCurveTo(-.2,-.4,-.15,0);
+      const g=new THREE.ExtrudeGeometry(sh,{depth:.025,bevelEnabled:true,bevelThickness:.008,bevelSize:.01,bevelSegments:2,curveSegments:16});g.translate(0,0,-.0125);return g})();
     const legs=[-1,1].map(s=>{const hip=new THREE.Group();hip.position.set(s*.19,-.05,-.5);body.add(hip);sph(mats.suit,0,0,-.24,.16,.15,.3,hip);
-      const knee=new THREE.Group();knee.position.set(0,0,-.48);hip.add(knee);sph(mats.suit,0,0,-.2,.14,.13,.26,knee);
-      const foot=new THREE.Group();foot.position.set(0,0,-.42);knee.add(foot);sph(mats.finD,0,0,-.04,.15,.11,.16,foot);
-      const fin=new THREE.Mesh(new THREE.BoxGeometry(.38,.035,.66),mats.fin);fin.position.set(0,0,-.38);foot.add(fin);
-      const tip=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.035,20,1,false,0,Math.PI),mats.fin);tip.rotation.x=Math.PI/2;tip.rotation.z=Math.PI/2;tip.position.set(0,0,-.71);tip.rotation.y=Math.PI;foot.add(tip);
+      const knee=new THREE.Group();knee.position.set(0,0,-.48);hip.add(knee);sph(mats.suit,0,0,-.2,.14,.13,.26,knee);sph(neo,0,-.1,-.02,.11,.05,.1,knee);
+      const foot=new THREE.Group();foot.position.set(0,0,-.42);knee.add(foot);sph(rub,0,0,-.04,.15,.11,.17,foot);
+      const fin=new THREE.Mesh(finShape,mats.fin);fin.rotation.x=Math.PI/2;fin.position.set(0,0,-.1);foot.add(fin);
+      [-1,1].forEach(q=>{const rl=new THREE.Mesh(new THREE.BoxGeometry(.025,.05,.72),mats.finD);rl.position.set(q*.19,0,-.46);rl.rotation.y=-q*.07;foot.add(rl)});
       return{hip,knee,foot}});
     let cache={};
     const setC=(m,c)=>{if(cache[m]!==c){mats[m].color.set(c);cache[m]=c}};
     GL.canvas=cv;GL.ok=true;GL.rd=rd;GL.R=R;rollG.position.z=.42; // 머리~오리발 가운데를 중심으로
-    // 웨이트 벨트·BCD 끈·보조 호흡기(옥토퍼스)
-    {const belt=new THREE.Mesh(new THREE.TorusGeometry(.4,.05,8,28),M(0x2a2f33));belt.rotation.x=Math.PI/2;belt.scale.set(1.05,1.45,1);belt.position.set(0,-.06,-.32);body.add(belt);sph(M(0xb8c2c8,{metalness:.7,roughness:.25}),0,-.4,-.32,.08,.05,.06);
-     [-1,1].forEach(s=>{const st=new THREE.Mesh(new THREE.TorusGeometry(.32,.035,6,20,Math.PI),M(0x2a2f33));st.position.set(s*.2,.2,.1);st.rotation.set(0,Math.PI/2,0);body.add(st)});
-     sph(M(0xffd84a),-.3,-.22,.35,.07,.06,.06)}
     const JOINTS=()=>[yawG,pitchG,rollG,head,body,...arms,...elbows,...legs.flatMap(L=>[L.hip,L.knee,L.foot])];
     /* 두 자세를 섞어 그림(o.mix={a:앞 자세, k:0~1}) — 입수할 때 앉은 자세에서 헤엄 자세로 이어지게 */
     GL.render=o=>{

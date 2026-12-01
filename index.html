@@ -1231,11 +1231,16 @@ function update3(dt){
     const uT=sp<30&&dive3T>1.8?Math.min(1,.28+.75*Math.abs(Math.sin(yaw3))+Math.min(.4,Math.abs(yawV3)*.25)):0;up3+=(uT-up3)*Math.min(1,dt*(uT>up3?3.2:2.2))}
    bank3+=(Math.max(-.28,Math.min(.28,(side3-ps)/Math.max(dt,1e-3)*.12))-bank3)*Math.min(1,dt*4)}
   dust3.forEach(p=>{p.X+=p.vx*dt;p.Y+=p.vy*dt;if(p.Y>FLOOR3)p.Y=-700});
-  creatures.forEach(c=>{c.spd=(.7+.45*Math.max(0,Math.sin(c.ph*.55+c.s*7)))*(c.say>0?.3:1);if(c.say>0)c.say-=dt;c.X3+=c.v*dt*1.3*c.spd;
-    if(SAY_T.test(c.type)&&c.beat!=null){const sg=Math.sin(c.beat*12.566-1.2);c.X3+=c.v*dt*1.3*c.spd*(c.type==='shark'?.35:1.2)*sg}
-    if(c.type==='shark'){const vy=Math.cos(c.ph*.22+c.s*4)*16;c.Y3=Math.max(-650,Math.min(FLOOR3-120,c.Y3+vy*dt));c.tl=Math.atan2(vy,Math.abs(c.v*1.3*c.spd))*.6}
-    if(BIGW.test(c.type)){const vx=c.v*1.3*c.spd*4.2,vy=Math.cos(c.ph*.3+c.s*5)*26;c.X3+=c.v*dt*1.3*c.spd*3.2;c.Y3=Math.max(-700,Math.min(FLOOR3-260,c.Y3+vy*dt));c.tl=Math.atan2(vy,Math.abs(vx))*.8}
-    if(!/crab|star|flatfish|whale|humpback|orca|bluewhale/.test(c.type))c.Y3+=Math.sin(c.ph*.45+c.s*3)*7*dt;if(c.X3>2200)c.X3=-2200;if(c.X3<-2200)c.X3=2200;
+  creatures.forEach(c=>{c.spd=(.7+.45*Math.max(0,Math.sin(c.ph*.55+c.s*7)))*(c.say>0?.3:1);if(c.say>0)c.say-=dt;if(!SAY_T.test(c.type))c.X3+=c.v*dt*1.3*c.spd;
+    if(SAY_T.test(c.type)){if(c.h==null){c.h=c.v>0?0:Math.PI;c.h0=c.h;c.hv=0}const big=BIGW.test(c.type);
+      const sp=Math.abs(c.v)*1.3*c.spd*(big?4.2:1)*(1+(c.beat!=null?Math.sin(c.beat*12.566-1.2)*(big?.25:.3):0));
+      if(c.X3>1700&&Math.cos(c.h0)>0)c.h0+=Math.PI;else if(c.X3<-1700&&Math.cos(c.h0)<0)c.h0-=Math.PI;
+      const tgt=c.h0+Math.sin(c.ph*.09+c.s*9)*.38,mx=big?.3:.55,want=Math.max(-mx,Math.min(mx,(tgt-c.h)*.7));
+      c.hv+=(want-c.hv)*Math.min(1,dt*1.2);c.h+=c.hv*dt;c.X3+=Math.cos(c.h)*sp*dt;c.Z3+=Math.sin(c.h)*sp*dt;
+      c.v=Math.abs(c.v)*(Math.cos(c.h)>=0?1:-1);c.bank=-c.hv*(big?1.1:.8);c.vx3=Math.cos(c.h)*sp}
+    if(c.type==='shark'){const vy=Math.cos(c.ph*.22+c.s*4)*16;c.Y3=Math.max(-650,Math.min(FLOOR3-120,c.Y3+vy*dt));c.tl=Math.atan2(vy,Math.abs(c.vx3||c.v))*.6}
+    if(BIGW.test(c.type)){const vx=c.vx3||c.v*1.3*c.spd*4.2,vy=Math.cos(c.ph*.3+c.s*5)*26;c.Y3=Math.max(-700,Math.min(FLOOR3-260,c.Y3+vy*dt));c.tl=Math.atan2(vy,Math.abs(vx))*.8}
+    if(!/crab|star|flatfish|whale|humpback|orca|bluewhale/.test(c.type))c.Y3+=Math.sin(c.ph*.45+c.s*3)*7*dt;if(c.X3>2600)c.X3=-2600;if(c.X3<-2600)c.X3=2600;
     if(c.type==='jelly'||c.type==='octopus'||c.type==='seahorse')c.Y3+=Math.sin(c.ph*.8)*10*dt});
   {const br=(diver.t%3.6)/3.6;if(phase==='swim'&&br>.62&&br<.82&&Math.random()<dt*28)bub3.push({X:d.X+rnd(-8,8)+12,Y:d.Y-46,Z:d.Z+rnd(-6,6)+20,r:rnd(2,6),v:rnd(60,110)})}
   bub3.forEach(b=>{b.Y-=b.v*dt;b.X+=Math.sin(b.Y*.05)*.4});for(let i=bub3.length-1;i>=0;i--)if(bub3[i].Y<d.Y-700)bub3.splice(i,1);
@@ -1347,8 +1352,12 @@ function draw3D(t){
   ZONES.forEach((z,zi)=>{if(z.gx==null){const r0=COMPANIES.filter(c=>c.z===zi&&c.row===0);const x0=Math.min(...r0.map(c=>c.bx)),x1=Math.max(...r0.map(c=>c.bx));z.gx=(x0+x1)/2-WORLD_W/2;z.grx=(x1-x0)/2+230}
     const Z=(z.top+ZONE_HEAD-150)*ZS,P=project(z.gx,GATE_CY,Z);if(P&&P.d<4200)list.push({d:P.d,f:()=>drawGate(z,zi,P,Z)})});
   scen3.forEach(it=>{const P=project(it.X,FLOOR3,it.Z);if(!P||P.d>3800)return;if(P.x<-it.h*P.s-200||P.x>W+it.h*P.s+200)return;list.push({d:P.d,f:()=>{ctx.globalAlpha=fogA(P.d)*.95*nearA(P.d);at(P,P.s);drawScenItem(it,t)}})});
-  creatures.forEach(c=>{const P=project(c.X3,c.Y3,c.Z3);if(!P||P.d>3600||P.x<-400||P.x>W+400)return;
-    list.push({d:P.d,f:()=>{ctx.globalAlpha=fogA(P.d)*.92*nearA(P.d);const sc=P.s*c.s*(c.type==='whale'?2.4:c.type==='humpback'?2.2:c.type==='orca'?1.5:1);at(P,sc,c.v>0?1:-1);if(c.tl)ctx.rotate(c.tl);
+  if(LIVE){const cand=[];creatures.forEach(c=>{c.live=false;if(!SAY_T.test(c.type))return;const P=project(c.X3,c.Y3,c.Z3);if(P&&P.d<3600&&P.x>-500&&P.x<W+500)cand.push([P.d,c])});cand.sort((a,b)=>a[0]-b[0]).slice(0,LIVE.MAX).forEach(([,c])=>c.live=true)}
+  creatures.forEach(c=>{const P=project(c.X3,c.Y3,c.Z3);if(!P||P.d>3600||P.x<-(c.live?600:400)||P.x>W+(c.live?600:400))return;
+    list.push({d:P.d,f:()=>{ctx.globalAlpha=fogA(P.d)*.92*nearA(P.d);const sc=P.s*c.s*(c.type==='whale'?2.4:c.type==='humpback'?2.2:c.type==='orca'?1.5:1);
+      if(c.live){const m=sprFor(c.type);if(m){at(P,sc,1);const k=((t*m[2]*(c.spd||1)+c.ph/6.283)%1+1)%1;c.beat=k;LIVE.draw(m[0],c,k,c.X3-cam3.x,c.Y3-cam3.y,c.Z3-cam3.z);const w=m[1]*1.35;ctx.drawImage(LIVE.cv,-w/2,-w/2,w,w);
+        const len=m[1]*sc,fc=Math.max(.35,Math.abs(Math.cos(c.h||0)));c.hit={x:P.x,y:P.y,rx:len*.5*fc,ry:len*.2+18,d:P.d,dir:Math.cos(c.h||0)>=0?1:-1};if(c.say>0)list2.push(()=>drawSay(c));return}}
+      at(P,sc,c.v>0?1:-1);if(c.tl)ctx.rotate(c.tl);
       if(SAY_T.test(c.type)){const m=sprFor(c.type),len=(m?m[1]:150)*sc;if(m)c.beat=((t*m[2]*(c.spd||1)+c.ph/6.283)%1+1)%1;c.hit={x:P.x,y:P.y,rx:len*.5,ry:len*.2+18,d:P.d,dir:c.v>0?1:-1}}
       ctx.fillStyle=c.col&&c.z>.95?c.col:'rgb(30,72,94)';drawCreatureBody(c,t);if(c.say>0)list2.push(()=>drawSay(c))}})});
   COMPANIES.forEach(c=>{c.p3=null;const P=project(c.x-WORLD_W/2,c.y3+(c.y-c.by)*1.6,c.by*ZS);if(!P||P.d>4200)return;
@@ -2296,6 +2305,22 @@ const hug=(tA,p,x0,sg,k=.9)=>{const T=([x,y])=>[x,y+sg*tA(x0+x)*k];const q=p.map
   SPR.B=B;SPR.F=makeFish2;
   SPR.debug=(key,f,opt)=>{const model=typeof key==='function'?key():B[key](opt);model.rotation.y=-.42;scene.add(model);model.userData.anim&&model.userData.anim(f||0);rd.render(scene,cam);scene.remove(model);return GL.canvas.toDataURL()};
 })();
+/* ══ 고래·상어 실시간 3D: 매 프레임 실제 방향·시점·꼬리 동작대로 Three.js로 그림 ══ */
+const LIVE=(()=>{if(!GL.ok||typeof THREE==='undefined'||!SPR.B)return null;try{
+  const S=LOW?420:640,cv=document.createElement('canvas');cv.width=cv.height=S;
+  const rd=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true,preserveDrawingBuffer:true});rd.setPixelRatio(1);rd.setSize(S,S,false);rd.setClearColor(0,0);
+  const scene=new THREE.Scene();
+  try{const ec=document.createElement('canvas');ec.width=256;ec.height=128;const eg=ec.getContext('2d');const gr=eg.createLinearGradient(0,0,0,128);
+    gr.addColorStop(0,'#f4fdff');gr.addColorStop(.12,'#9fe4f2');gr.addColorStop(.35,'#2a95b8');gr.addColorStop(.55,'#0e5a78');gr.addColorStop(.75,'#14404a');gr.addColorStop(1,'#6a6448');eg.fillStyle=gr;eg.fillRect(0,0,256,128);
+    const et=new THREE.CanvasTexture(ec);et.mapping=THREE.EquirectangularReflectionMapping;const pm=new THREE.PMREMGenerator(rd);scene.environment=pm.fromEquirectangular(et).texture;pm.dispose()}catch(e){}
+  scene.add(new THREE.HemisphereLight(0xd8f6ff,0x1d4652,.5));const sun=new THREE.DirectionalLight(0xffffff,.95);sun.position.set(-1.2,3,4);scene.add(sun);
+  const rim=new THREE.DirectionalLight(0x8feaff,.55);rim.position.set(2,1,-3);scene.add(rim);
+  const cam=new THREE.OrthographicCamera(-1.35,1.35,1.35,-1.35,.1,30);cam.position.set(0,0,5);cam.lookAt(0,0,0);
+  const models={},hold=new THREE.Group();scene.add(hold);const qv=new THREE.Quaternion(),qh=new THREE.Quaternion(),eu=new THREE.Euler(0,0,0,'YZX'),v=new THREE.Vector3(),FW=new THREE.Vector3(0,0,-1);
+  const get=k=>{if(!models[k]){const m=SPR.B[k]();const b=m.children[0];if(b&&b.rotation)b.rotation.x=0;models[k]=m}return models[k]};
+  return{cv,MAX:LOW?2:4,draw(key,c,k,rx,ry,rz){const m=get(key);while(hold.children.length)hold.remove(hold.children[0]);hold.add(m);m.userData.anim&&m.userData.anim(k);
+    v.set(rx,-ry,-rz).normalize();qv.setFromUnitVectors(v,FW);eu.set(c.bank||0,c.h||0,-(c.tl||0));qh.setFromEuler(eu);m.quaternion.copy(qv).multiply(qh);
+    rd.render(scene,cam)}}}catch(e){return null}})();
 function buildSprites(budgetMs){if(!SPR.queue||!SPR.queue.length||!SPR.buildOne)return;const t0=performance.now();while(SPR.queue.length&&performance.now()-t0<budgetMs)SPR.buildOne()}
 // 스프라이트 그리기: 현재 좌표계 원점 중심, 오른쪽을 봄. key가 없으면 false
 function drawSpr(key,len,rate,t,ph){const a=SPR.ready[key];if(!a)return false;const FR=(SPR.fr&&SPR.fr[key])||SPR.FR,C=SPR.cell[key]||SPR.CELL;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';

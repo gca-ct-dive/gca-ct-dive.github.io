@@ -63,6 +63,8 @@ body.ov #liveG,body.ov #visitG{display:none!important}
 #start h1{font-family:var(--display);font-weight:400;font-size:clamp(40px,9vw,72px);line-height:1;margin:0;text-wrap:balance}
 #start p{margin:0;max-width:30em;color:var(--muted);line-height:1.6}
 #start .meta{font-size:12px;letter-spacing:.08em;color:var(--glow)}
+a,button,.visit,[role=tab],summary,label[for],#pad{cursor:pointer}
+button:disabled{cursor:default}
 button,.visit{font:inherit;cursor:pointer;border:0;border-radius:99px;padding:12px 26px;font-weight:600;font-size:15px}
 #go{background:var(--glow);color:var(--ink)}
 button:focus-visible,.visit:focus-visible{outline:3px solid var(--coral);outline-offset:3px}
@@ -622,7 +624,16 @@ cv.addEventListener('pointermove',e=>{
     if(pinch.ov){if(r>1.25){pinch.ov=false;pinch.d0=pdist();pinch.z0=.45;userZ=.45;setOverview(false)}return}
     userZ=clampZ(pinch.z0*r);return}
   if(holding&&!overview)target=pickP(e);
+  if(e.pointerType==='mouse'&&!ptrs.size)hoverCursor(e.clientX,e.clientY);
 });
+/* 마우스를 누를 수 있는 것 위에 올리면 손가락 모양 */
+function canTap(x,y){if(phase!=='swim'||sheetOpen)return false;
+  if(overview){if(labelHits.length&&x>=labelHits[0].x-24&&labelHits.some(h=>Math.abs(y-(h.y+h.h/2))<=22))return true;return !!hitCompany(toWorld({clientX:x,clientY:y}))}
+  if(bk.on&&Math.hypot(x-bk.sx,y-bk.sy)<Math.max(40,90*bk.sk))return true;
+  if(mode3&&sayFind(x,y))return true;
+  return !!(mode3?hit3(x,y):hitCompany(toWorld({clientX:x,clientY:y})))}
+function hoverCursor(x,y){const v=canTap(x,y)?'pointer':'';if(cv.style.cursor!==v)cv.style.cursor=v}
+cv.addEventListener('pointerleave',()=>{cv.style.cursor=''});
 function endPtr(e){
   ptrs.delete(e.pointerId);
   if(pinch){if(ptrs.size<2){pinch=null;downInfo=null}holding=false;return}
@@ -1067,7 +1078,8 @@ const SAYS={whale:['경기도 문화기술의 바다는 넓고 깊어요','천�
   humpback:['내 노래처럼 멀리멀리 퍼져 나가요','함께 헤엄치면 더 멀리 갈 수 있어요','반가워요! 기업 구슬을 눌러 봐요'],
   orca:['우리는 늘 팀으로 움직여요','협업이 가장 큰 힘이에요','빠르게, 함께, 끝까지!'],
   shark:['빠르게 성장하는 기업을 찾고 있어요','멈추지 않고 앞으로 나아가요','경기도 문화기술의 바다로 놀러와']};
-function sayHit(x,y){let best=null,bd=1e9;creatures.forEach(c=>{const h=c.hit;if(!h||!SAY_T.test(c.type))return;const dx=(x-h.x)/h.rx,dy=(y-h.y)/h.ry;if(dx*dx+dy*dy<1&&h.d<bd){bd=h.d;best=c}});
+function sayFind(x,y){let best=null,bd=1e9;creatures.forEach(c=>{const h=c.hit;if(!h||!SAY_T.test(c.type))return;const dx=(x-h.x)/h.rx,dy=(y-h.y)/h.ry;if(dx*dx+dy*dy<1&&h.d<bd){bd=h.d;best=c}});return best}
+function sayHit(x,y){const best=sayFind(x,y);
   if(!best)return false;const L=SAYS[best.type]||SAYS.whale;best.msg=L[(best.mi=((best.mi??Math.floor(Math.random()*L.length))+1)%L.length)];best.say=3.2;return true}
 function drawSay(c){if(!(c.say>0)||!c.hit)return;const h=c.hit,pop=Math.min(1,(3.2-c.say)*6),fade=Math.min(1,c.say/.4);ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalAlpha=fade;
   ctx.font='16px "Do Hyeon",sans-serif';const tw=ctx.measureText(c.msg).width,mw=tw+28,mh=36,ax=Math.max(mw/2+8,Math.min(W-mw/2-8,h.x+h.dir*h.rx*.45)),ay=Math.max(mh+150,Math.min(H-170,h.y-h.ry*.9));

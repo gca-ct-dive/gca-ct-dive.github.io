@@ -1525,6 +1525,11 @@ function tag3(x,y,text,real){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.font='600 11p
 const maskDrops=[...Array(14)].map(()=>({side:Math.random()<.5?-1:1,u:rnd(.15,.85),v:rnd(.72,.96),r:rnd(1.4,3.6)}));
 let exhale=[],exT=2;
 function maskGeom(){const portrait=H>W,mw=portrait?W*1.1:Math.min(W*1.02,H*1.75),mh=portrait?H*.84:H*.9,mx=(W-mw)/2,my=portrait?H*.08:H*.05;return{mx,my,mw,mh}}
+function lensOne(g,keep){ // 일체형 렌즈: 가운데 막힘 없이 한 장, 아래 가운데만 코 쪽으로 살짝 파임
+  const {mx,my,mw,mh}=g,cx=mx+mw/2,P=(u,v)=>[cx+u*mw/2,my+v*mh];
+  const pts=[[-.5,.045],[0,.06],[.5,.045],[.9,.1],[.97,.42],[.9,.8],[.62,.95],[.3,.97],[.14,.95],[.07,.9],[0,.875],[-.07,.9],[-.14,.95],[-.3,.97],[-.62,.95],[-.9,.8],[-.97,.42],[-.9,.1]];
+  if(!keep)ctx.beginPath();const q=pts.map(([u,v])=>P(u,v));ctx.moveTo((q[0][0]+q[1][0])/2,(q[0][1]+q[1][1])/2);
+  for(let i=1;i<=q.length;i++){const a=q[i%q.length],b=q[(i+1)%q.length];ctx.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2)}ctx.closePath()}
 function lensPath(g,side){ // 한쪽 렌즈: 바깥은 둥글고 아래 안쪽은 코 쪽으로 파임
   const {mx,my,mw,mh}=g,cx=mx+mw/2,P=(u,v)=>[cx+side*u*mw/2,my+v*mh];
   const pts=[[.014,.08],[.5,.04],[.9,.1],[.97,.42],[.9,.8],[.62,.95],[.26,.97],[.1,.93],[.03,.84],[.01,.42]];
@@ -1532,13 +1537,35 @@ function lensPath(g,side){ // 한쪽 렌즈: 바깥은 둥글고 아래 안쪽�
   for(let i=1;i<=q.length;i++){const a=q[i%q.length],b=q[(i+1)%q.length];ctx.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2)}ctx.closePath();
 }
 function drawHandsFPV(t,g){
-  const sp=Math.hypot(diver.vx,diver.vy),sw=Math.sin(t*(sp>20?3.4:1.4)),base=g.my+g.mh*.98;
-  [-1,1].forEach(s=>{ctx.save();const hs=Math.max(1.7,Math.min(2.6,W/170));
-    ctx.translate(W/2+s*W*.3+sw*s*6,base-sw*s*10);ctx.rotate(s*-.42+sw*.07*s);ctx.scale(s*hs,hs);
-    limb(0,60,0,-6,22,SUIT);egg(0,-20,15,13,'#1d2a33');[[-9,-30],[-3,-34],[3,-34],[9,-30]].forEach(([x,y])=>limb(x,-24,x*1.1,y,6.5,'#1d2a33'));limb(-14,-14,-20,-22,6.5,'#1d2a33');
-    ctx.fillStyle='rgba(255,255,255,.18)';ctx.beginPath();ctx.ellipse(-5,-24,5,2.5,-.4,0,6.28);ctx.fill();
+  const sp=Math.hypot(diver.vx,diver.vy),fast=sp>20,ph=t*(fast?3.4:1.4),sw=Math.sin(ph),base=g.my+g.mh*1.0;
+  const seg=(x1,y1,x2,y2,w,c)=>{ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
+  const finger=(bx,by,ang,L,w,curl)=>{ // 손가락: 두 마디로 살짝 굽음 + 윗면 하이라이트 + 마디 주름
+    const a1=ang,a2=ang+curl,l1=L*.55,l2=L*.45,mx2=bx+Math.sin(a1)*l1,my2=by-Math.cos(a1)*l1,tx=mx2+Math.sin(a2)*l2,ty=my2-Math.cos(a2)*l2;
+    seg(bx,by,mx2,my2,w+1.6,'#0c0f12');seg(mx2,my2,tx,ty,w*.94+1.4,'#0c0f12');
+    seg(bx,by,mx2,my2,w,'#222a31');seg(mx2,my2,tx,ty,w*.92,'#252e35');
+    seg(bx-w*.18,by,mx2-w*.18,my2,w*.28,'rgba(255,255,255,.13)');seg(mx2-w*.16,my2,tx-w*.14,ty,w*.24,'rgba(255,255,255,.16)');
+    ctx.strokeStyle='rgba(0,0,0,.45)';ctx.lineWidth=.9;ctx.beginPath();ctx.moveTo(mx2-w*.38,my2+1);ctx.quadraticCurveTo(mx2,my2-1.2,mx2+w*.38,my2+1);ctx.stroke()};
+  [-1,1].forEach(s=>{ctx.save();const hs=Math.max(1.5,Math.min(2.5,W/(H>W?210:170))),k=Math.sin(ph+(s>0?0:Math.PI));
+    ctx.translate(W/2+s*W*.27+k*s*6,base-hs*16-k*10);ctx.rotate(s*-.3+k*.08*s);ctx.scale(s*hs,hs);
+    // 팔(잠수복 소매) + 손목 커프
+    {const gr=ctx.createLinearGradient(-16,0,16,0);gr.addColorStop(0,shade(SUIT,-.45));gr.addColorStop(.45,SUIT);gr.addColorStop(1,shade(SUIT,-.35));ctx.fillStyle=gr;
+     ctx.beginPath();ctx.moveTo(-17,80);ctx.lineTo(17,80);ctx.lineTo(13,10);ctx.lineTo(-13,10);ctx.closePath();ctx.fill();
+     ctx.fillStyle='#14191d';ctx.beginPath();ctx.roundRect(-14.5,4,29,10,4);ctx.fill();ctx.fillStyle='rgba(255,255,255,.1)';ctx.fillRect(-13,6,26,1.2)}
+    // 손등(검은 네오프렌 장갑): 손목에서 손가락 뿌리까지
+    {const gr=ctx.createLinearGradient(-18,-10,18,-10);gr.addColorStop(0,'#14191d');gr.addColorStop(.35,'#2b343b');gr.addColorStop(1,'#161b20');ctx.fillStyle=gr;
+     ctx.beginPath();ctx.moveTo(-12.5,6);ctx.bezierCurveTo(-17,-2,-19,-14,-17,-24);ctx.quadraticCurveTo(-6,-29,0,-29);ctx.quadraticCurveTo(8,-29,16,-25);ctx.bezierCurveTo(18,-14,16,-2,12.5,6);ctx.closePath();ctx.fill();
+     ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=1.2;ctx.stroke();
+     ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=.8;ctx.setLineDash([2,2]);ctx.beginPath();ctx.moveTo(-9,4);ctx.quadraticCurveTo(-12,-12,-8,-24);ctx.stroke();ctx.setLineDash([]);
+     ctx.fillStyle='rgba(255,255,255,.08)';ctx.beginPath();ctx.ellipse(-5,-12,5,10,-.15,0,6.28);ctx.fill()}
+    // 엄지(안쪽, 비스듬히) + 네 손가락(손가락 사이를 살짝 벌렸다 오므렸다)
+    const spr=.02+.03*(fast?Math.max(0,k):.4+.3*Math.sin(t*.8));
+    {ctx.fillStyle='#1d242a';ctx.beginPath();ctx.ellipse(-14,-3,7.5,10,-.5,0,6.28);ctx.fill()}
+    finger(-16,-7,-1.05,20,9.8,.4);
+    [[-10.6,-26,-.1,25,9.2],[-3.6,-28.5,-.03,30,9.6],[3.6,-28,.03,28.5,9.4],[10.4,-25.5,.09,22,8.4]].forEach(([x,y,a,L,w],i)=>finger(x,y,a+(i-1.5)*spr,L,w,.16+(fast?k*.06:0)));
+    // 손가락 뿌리 관절 볼록
+    ctx.fillStyle='rgba(255,255,255,.07)';[[-11,-26],[-3.8,-28.5],[3.6,-28],[10.5,-25.5]].forEach(([x,y])=>{ctx.beginPath();ctx.ellipse(x,y+1,3.6,2,0,0,6.28);ctx.fill()});
     if(s<0){ // 왼쪽 손목 다이브 컴퓨터
-      ctx.save();ctx.translate(0,4);ctx.scale(-1,1);ctx.fillStyle='#22282c';ctx.beginPath();ctx.roundRect(-14,-9,28,20,5);ctx.fill();
+      ctx.save();ctx.translate(0,22);ctx.scale(-1,1);ctx.fillStyle='#22282c';ctx.beginPath();ctx.roundRect(-14,-9,28,20,5);ctx.fill();
       ctx.fillStyle='#0f2a22';ctx.beginPath();ctx.roundRect(-11,-6,22,14,3);ctx.fill();ctx.fillStyle='#7ff0d6';ctx.font='bold 7px "IBM Plex Sans KR",sans-serif';ctx.textAlign='center';
       ctx.fillText(Math.max(0,(diver.y-(SURFACE+300))/PX_PER_M).toFixed(0)+'m',0,3);ctx.restore()}
     ctx.restore()});
@@ -1549,41 +1576,26 @@ function drawMaskView(t){
   exT-=1/60;if(exT<=0){exT=rnd(3.2,4.6);for(let i=0;i<22;i++)exhale.push({x:W/2+rnd(-30,30),y:H*.95+rnd(0,40),r:rnd(3,11),v:rnd(160,320),w:rnd(0,6)})}
   exhale.forEach(b=>{b.y-=b.v/60;b.x+=Math.sin(b.y*.03+b.w)*1.2});exhale=exhale.filter(b=>b.y>-30);
   // 손 + 기포는 렌즈 안에만
-  [-1,1].forEach(side=>{ctx.save();lensPath(g,side);ctx.clip();
-    drawHandsFPV(t,g);
-    exhale.forEach(b=>{ctx.strokeStyle='rgba(235,250,255,.75)';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,6.28);ctx.stroke();ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(b.x-b.r*.35,b.y-b.r*.35,b.r*.25,0,6.28);ctx.fill()});
-    // 렌즈 가장자리 어둡게 + 아래쪽 김서림
-    const lc=[W/2+side*mw*.25,my+mh*.48],rg=ctx.createRadialGradient(lc[0],lc[1],mw*.12,lc[0],lc[1],mw*.4);rg.addColorStop(0,'rgba(0,10,18,0)');rg.addColorStop(1,'rgba(0,10,18,.25)');ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);
-    const fogG=ctx.createLinearGradient(0,my+mh*.7,0,my+mh);fogG.addColorStop(0,'rgba(230,245,250,0)');fogG.addColorStop(1,'rgba(230,245,250,.16)');ctx.fillStyle=fogG;ctx.fillRect(0,my,W,mh);
-    // 유리 반사
-    ctx.fillStyle='rgba(255,255,255,.09)';ctx.beginPath();const rx=W/2+side*mw*(side<0?.42:.18);ctx.moveTo(rx,my);ctx.lineTo(rx+mw*.07,my);ctx.lineTo(rx-mw*.08,my+mh);ctx.lineTo(rx-mw*.13,my+mh);ctx.fill();
-    ctx.fillStyle='rgba(255,255,255,.05)';ctx.beginPath();ctx.moveTo(rx+mw*.1,my);ctx.lineTo(rx+mw*.13,my);ctx.lineTo(rx-mw*.02,my+mh);ctx.lineTo(rx-mw*.04,my+mh);ctx.fill();
-    // 물방울 맺힘
-    maskDrops.filter(d=>d.side===side).forEach(d=>{const x=W/2+side*d.u*mw/2,y=my+d.v*mh;ctx.fillStyle='rgba(200,235,245,.22)';ctx.beginPath();ctx.arc(x,y,d.r,0,6.28);ctx.fill();
-      ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.arc(x-d.r*.35,y-d.r*.35,d.r*.32,0,6.28);ctx.fill()});
-    ctx.restore()});
-  // 렌즈 밖 = 실리콘 스커트(어두움)
-  // 두 렌즈만 뚫린 어두운 실리콘 (evenodd)
-  ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);
-  [-1,1].forEach(side=>{const {mx,my,mw,mh}=g,cx=mx+mw/2,P=(u,v)=>[cx+side*u*mw/2,my+v*mh];
-    const pts=[[.014,.08],[.5,.04],[.9,.1],[.97,.42],[.9,.8],[.62,.95],[.26,.97],[.1,.93],[.03,.84],[.01,.42]].map(([u,v])=>P(u,v));
-    ctx.moveTo((pts[0][0]+pts[1][0])/2,(pts[0][1]+pts[1][1])/2);for(let i=1;i<=pts.length;i++){const p1=pts[i%pts.length],p2=pts[(i+1)%pts.length];ctx.quadraticCurveTo(p1[0],p1[1],(p1[0]+p2[0])/2,(p1[1]+p2[1])/2)}ctx.closePath()});
+  ctx.save();lensOne(g);ctx.clip();
+  drawHandsFPV(t,g);
+  exhale.forEach(b=>{ctx.strokeStyle='rgba(235,250,255,.75)';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,6.28);ctx.stroke();ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(b.x-b.r*.35,b.y-b.r*.35,b.r*.25,0,6.28);ctx.fill()});
+  // 렌즈 가장자리만 살짝 어둡게(가운데는 맑게) + 아래쪽 옅은 김서림
+  {const rg=ctx.createRadialGradient(W/2,my+mh*.46,mw*.3,W/2,my+mh*.46,mw*.62);rg.addColorStop(0,'rgba(0,10,18,0)');rg.addColorStop(1,'rgba(0,10,18,.24)');ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);
+   const fogG=ctx.createLinearGradient(0,my+mh*.78,0,my+mh);fogG.addColorStop(0,'rgba(230,245,250,0)');fogG.addColorStop(1,'rgba(230,245,250,.12)');ctx.fillStyle=fogG;ctx.fillRect(0,my,W,mh)}
+  // 유리 반사(가장자리 쪽에 얇게 두 줄만)
+  {const rx=mx+mw*.12;ctx.fillStyle='rgba(255,255,255,.07)';ctx.beginPath();ctx.moveTo(rx,my);ctx.lineTo(rx+mw*.05,my);ctx.lineTo(rx-mw*.06,my+mh);ctx.lineTo(rx-mw*.1,my+mh);ctx.fill();
+   ctx.fillStyle='rgba(255,255,255,.04)';ctx.beginPath();ctx.moveTo(rx+mw*.08,my);ctx.lineTo(rx+mw*.1,my);ctx.lineTo(rx-mw*.01,my+mh);ctx.lineTo(rx-mw*.03,my+mh);ctx.fill()}
+  // 물방울 맺힘(가장자리 위주)
+  maskDrops.forEach(d=>{const x=W/2+d.side*(.35+d.u*.6)*mw/2,y=my+d.v*mh;ctx.fillStyle='rgba(200,235,245,.2)';ctx.beginPath();ctx.arc(x,y,d.r,0,6.28);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.5)';ctx.beginPath();ctx.arc(x-d.r*.35,y-d.r*.35,d.r*.32,0,6.28);ctx.fill()});
+  ctx.restore();
+  // 렌즈 밖 = 어두운 실리콘 스커트
+  ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);lensOne(g,true);
   const sk=ctx.createRadialGradient(W/2,my+mh*.5,mw*.3,W/2,my+mh*.5,Math.max(W,H)*.8);sk.addColorStop(0,'rgba(18,26,32,.62)');sk.addColorStop(1,'rgba(4,8,12,.85)');
-  ctx.rect(W/2-mw*.03,my+mh*.06,mw*.06,mh*.78);
   ctx.fillStyle=sk;ctx.fill('evenodd');ctx.restore();
-  // 렌즈 테두리(실리콘 + 프레임 + 주황 포인트)
-  [-1,1].forEach(side=>{ctx.save();
-    // 가운데 띠에는 렌즈 테두리를 그리지 않아 시야가 하나로 트이게
-    ctx.beginPath();ctx.rect(0,0,W,H);ctx.rect(W/2-mw*.045,my-20,mw*.09,mh*.86+20);ctx.clip('evenodd');lensPath(g,side);
-    ctx.strokeStyle='rgba(0,0,0,.45)';ctx.lineWidth=9;ctx.stroke();
-    ctx.strokeStyle='rgba(44,52,57,.9)';ctx.lineWidth=5;ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,.18)';ctx.lineWidth=2;ctx.stroke();
-    ctx.restore()});
-  // 가운데 다리 + 코 주머니 + 주황 버클
-  // 가운데: 가는 반투명 콧등 + 맨 아래 작은 코 주머니만 (시야를 가리지 않게)
-  const cx=W/2;ctx.fillStyle='rgba(44,52,57,.5)';ctx.beginPath();ctx.moveTo(cx-mw*.005,my+mh*.05);ctx.lineTo(cx+mw*.005,my+mh*.05);ctx.lineTo(cx+mw*.006,my+mh*.86);ctx.lineTo(cx-mw*.006,my+mh*.86);ctx.closePath();ctx.fill();
-  ctx.fillStyle='rgba(44,52,57,.55)';ctx.beginPath();ctx.moveTo(cx-mw*.012,my+mh*.86);ctx.quadraticCurveTo(cx-mw*.05,my+mh*.94,cx-mw*.04,my+mh*1.02);ctx.lineTo(cx+mw*.04,my+mh*1.02);ctx.quadraticCurveTo(cx+mw*.05,my+mh*.94,cx+mw*.012,my+mh*.86);ctx.closePath();ctx.fill();
-  ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(cx-mw*.0015,my+mh*.06,mw*.003,mh*.78);
+  // 렌즈 테두리 한 줄(실리콘 + 프레임 + 하이라이트)
+  ctx.save();lensOne(g);ctx.strokeStyle='rgba(0,0,0,.45)';ctx.lineWidth=9;ctx.stroke();ctx.strokeStyle='rgba(44,52,57,.9)';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='rgba(255,255,255,.16)';ctx.lineWidth=2;ctx.stroke();ctx.restore();
+  const cx=W/2;
   [-1,1].forEach(s=>{ctx.fillStyle='#ff6f4f';ctx.beginPath();ctx.roundRect(s>0?mx+mw-mw*.035:mx,my+mh*.32,mw*.035,mh*.2,6);ctx.fill()});
   ctx.fillStyle='rgba(255,111,79,.9)';ctx.font='600 10px "IBM Plex Sans KR",sans-serif';ctx.textAlign='center';ctx.fillText('GCA',cx,Math.max(my+mh*.03+10,92));
 }

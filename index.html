@@ -164,6 +164,7 @@ body.lst .talk{visibility:hidden}
       <button id="listBtn" class="hudBtn" type="button">기업 목록</button>
       <button id="viewBtn" class="hudBtn" type="button" aria-pressed="false">멀리 보기</button>
       <button id="fpvBtn" class="hudBtn" type="button" aria-pressed="false" hidden>1인칭</button>
+      <button id="infoBtn" class="hudBtn" type="button" hidden>이용 안내</button>
       <button id="filterChip" type="button" hidden></button>
     </div>
   </div>
@@ -572,7 +573,7 @@ function stepPhase(dt){
     if(p>=1){phase='under';underT=0}return true}
   if(phase==='under'){underT+=dt;const q=Math.min(1,underT/UNDER_T);diver.x+=(30+40*q)*dt;diver.y+=(150*(1-q)+20)*dt;diver.face=1;diver.faceS=1;
     if(Math.random()<dt*14)bubbles.push({x:diver.x+rnd(-10,10),y:diver.y-14,r:rnd(2,5),v:rnd(50,90)});
-    if(q>=1){phase='swim';mode3=true;fade3=1;cam3.init=false;$('fpvBtn').hidden=false;diver.vx=0;diver.vy=90;yaw3=Math.PI;yawV3=0;up3=0;side3=1;lean3=0;bank3=0;idle3=0;dive3T=0;target=pending||{x:diver.x,y:SURFACE+300};fast=!!pending;pending=null;
+    if(q>=1){phase='swim';mode3=true;fade3=1;cam3.init=false;$('fpvBtn').hidden=false;$('infoBtn').hidden=false;diver.vx=0;diver.vy=90;yaw3=Math.PI;yawV3=0;up3=0;side3=1;lean3=0;bank3=0;idle3=0;dive3T=0;target=pending||{x:diver.x,y:SURFACE+300};fast=!!pending;pending=null;
       $('hint').textContent='패드를 밀거나 화면을 눌러 헤엄쳐요';$('hint').style.opacity=1;setOverview.h=setTimeout(()=>$('hint').style.opacity=0,9000)}return true}
   return false;
 }
@@ -711,7 +712,7 @@ $('listBody').addEventListener('click',e=>{const b=e.target.closest('button[data
   const c=COMPANIES[+b.dataset.i],tg=approach(c);closeAll();setOverview(false);if(phase!=='swim')begin(tg);else{fast=true;target=tg}});
 $('listBtn').onclick=()=>sheetOpen?closeAll():openList();
 function openInfo(){const lf=document.activeElement;closeAll();lastFocus=lf;sheetOpen=true;$('infoSheet').scrollTop=0;$('infoSheet').classList.add('open');document.body.classList.add('lst');setTimeout(()=>$('infoClose').focus({preventScroll:true}),350)}
-$('noticeBtn').onclick=e=>{e.stopPropagation();openInfo()};$('noticeBtn2').onclick=e=>{e.stopPropagation();openInfo()};
+$('noticeBtn').onclick=e=>{e.stopPropagation();openInfo()};$('infoBtn').onclick=e=>{e.stopPropagation();sheetOpen&&$('infoSheet').classList.contains('open')?closeAll():openInfo()};$('noticeBtn2').onclick=e=>{e.stopPropagation();openInfo()};
 $('infoClose').onclick=()=>{const lf=lastFocus;closeAll();if(lf&&lf.focus)setTimeout(()=>lf.focus({preventScroll:true}),0)};
 $('listClose').onclick=closeAll;$('close').onclick=closeAll;
 $('diveBtn').onclick=()=>begin();
